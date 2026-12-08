@@ -39,23 +39,15 @@ targets:
         # Only Apple's built-in HTTPS/encryption is used → no export-compliance questions on upload.
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.photography
-        # memori:// opens the app (memori://galaxy opens the Supporters galaxy); the developer's game links here.
+        # memori:// opens the app; the developer's game links here.
         CFBundleURLTypes:
           - CFBundleURLName: com.deploykat.memori
             CFBundleURLSchemes: [memori]
         # instagram-stories: direct Story share.
         LSApplicationQueriesSchemes: [instagram-stories]
-    # iCloud (CloudKit public database) for the Supporters galaxy. Needs the paid team.
-    entitlements:
-      path: Memori/Memori.entitlements
-      properties:
-        com.apple.developer.icloud-container-identifiers: [iCloud.com.deploykat.memori]
-        com.apple.developer.icloud-services: [CloudKit]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.deploykat.memori
-        # Turns on the CloudKit code in GalaxyService (needs the entitlement above).
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CLOUDKIT
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic

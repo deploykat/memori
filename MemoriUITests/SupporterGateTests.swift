@@ -1,6 +1,6 @@
 import XCTest
 
-/// v1: videos are free (`SupporterStore.videosNeedPack == false`); the pack only carries icons and the galaxy star.
+/// v1: videos are free (`SupporterStore.videosNeedPack == false`); the pack only carries icons and Focus mode.
 final class SupporterGateTests: XCTestCase {
     private func launch(_ flag: String, _ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()

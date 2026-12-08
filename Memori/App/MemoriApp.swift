@@ -43,8 +43,7 @@ struct MemoriApp: App {
             for: ReviewRecord.self, PlayerStats.self, UnlockedAchievement.self,
             Bookmark.self, // no longer used; kept so existing stores open without a migration
             DuplicateGroupRecord.self, DuplicateScanCursor.self, PeopleScanResult.self,
-            // Local only. With the iCloud entitlement (galaxy) SwiftData would otherwise try to mirror this store to
-            // CloudKit, reject the schema (unique / non-optional attributes) and crash at launch.
+            // Local only: never mirrored to iCloud.
             configurations: ModelConfiguration(cloudKitDatabase: .none)
         )
         self.container = container
@@ -56,9 +55,12 @@ struct MemoriApp: App {
                 try? ctx.delete(model: type)
             }
             try? ctx.save()
-            for k in ["galaxy.myName", "galaxy.myRecord", "galaxy.hiddenRecords"] { UserDefaults.standard.removeObject(forKey: k) }
         }
         #endif
+        // The online Supporters galaxy was removed: drop the star name it kept on the phone.
+        for k in ["galaxy.myName", "galaxy.myRecord", "galaxy.hiddenRecords", "galaxy.bannedRecords"] {
+            UserDefaults.standard.removeObject(forKey: k)
+        }
         let library = PhotoLibraryService()
         let reviews = ReviewStore(context: container.mainContext)
         _library = State(initialValue: library)
@@ -149,8 +151,6 @@ struct RootView: View {
     @Environment(BookmarkStore.self) private var bookmarks
     @Environment(OnboardingState.self) private var onboarding
     @Environment(\.theme) private var theme
-    /// Set by a `memori://galaxy` link (the game's Memori star opens it).
-    @State private var linkedGalaxy = false
 
     var body: some View {
         Group {
@@ -170,14 +170,6 @@ struct RootView: View {
                     Tab("Progress", systemImage: "chart.bar.fill") { ProgressTabView().id(theme.id) }
                     Tab("Settings", systemImage: "gearshape") { SettingsView().id(theme.id) }
                 }
-                .fullScreenCover(isPresented: $linkedGalaxy) { GalaxyView() }
-            }
-        }
-        // memori:// only brings the app forward; memori://galaxy opens the galaxy once the tabs are showing.
-        .onOpenURL { url in
-            if CrossPromo.route(for: url) == .galaxy, onboarding.stage != .intro, onboarding.stage != .firstMemory,
-               library.hasAccess {
-                linkedGalaxy = true
             }
         }
         .overlay { RewardOverlays() }

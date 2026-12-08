@@ -19,7 +19,6 @@ struct SettingsView: View {
     @Environment(OnboardingState.self) private var onboarding
     @Environment(SupporterStore.self) private var supporter
     @State private var showPack = false
-    @State private var showGalaxy = false
     @State private var buying = false
     @State private var currentIcon: String? = UIApplication.shared.alternateIconName
 
@@ -91,7 +90,6 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background { ThemeBackground() }
             .navigationTitle("Settings")
-            .fullScreenCover(isPresented: $showGalaxy) { GalaxyView() }
         }
     }
 
@@ -126,10 +124,6 @@ struct SettingsView: View {
             iconGrid
             Button("Restore Purchases") { Task { await supporter.restore() } }
                 .accessibilityIdentifier("settings.restore")
-            Button { showGalaxy = true } label: {
-                Label("Supporters", systemImage: "sparkles")
-            }
-            .accessibilityIdentifier("settings.supporters")
         } header: {
             Text("Support Memori")
         }

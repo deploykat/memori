@@ -5,7 +5,7 @@ import MemoriKit
 import UIKit
 
 /// Writes a JSON backup into a user-chosen folder (e.g. in iCloud Drive) and restores from one.
-/// Uses a security-scoped bookmark instead of CloudKit, so it works with a free Apple ID.
+/// Uses a security-scoped bookmark instead of an iCloud database, so it works with a free Apple ID.
 @Observable
 final class BackupService {
     private let context: ModelContext

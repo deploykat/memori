@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Supporter Pack offer opened from the locks (icons, galaxy star, and videos when `videosNeedPack`): price, buy, restore.
+/// The Supporter Pack offer opened from the locks (icons, Focus mode, and videos when `videosNeedPack`): price, buy, restore.
 struct SupporterPackSheet: View {
     @Environment(SupporterStore.self) private var supporter
     @Environment(\.theme) private var theme

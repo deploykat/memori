@@ -20,24 +20,23 @@ The source is public so you can check for yourself what the app does with your p
 
 ## Privacy
 
-**Your photos never leave your iPhone.** Every scan (duplicates, similar shots, blur, people, content tags) runs
+**Memori is 100% private.** Your photos and everything about them stay on your iPhone. Every scan (duplicates, similar shots, blur, people, content tags) runs
 on-device with Apple's Vision framework. There are no servers, no accounts, no analytics, no ads, no tracking and no
 third-party SDKs: the project has no package dependencies besides its own `MemoriKit`.
 
-You don't have to take our word for it. Here is everything in the code that touches the network, and you can check it
-with a search:
+Memori has no database or server of its own, and nothing about you is ever sent to the developer. You don't have to
+take our word for it. Here is everything in the code that can touch the network, and you can check it with a search.
+All of it is Apple's own system frameworks working for you:
 
 | What | When | What is sent | Where in the code |
 |---|---|---|---|
 | iCloud Photos | Only when a photo you open, edit or share is stored only in iCloud | Apple's Photos framework downloads your own original | `Memori/Photos/` |
 | iCloud Drive backup | Only if you turn on **iCloud Backup** in Settings | A small JSON file with your progress (which photos you kept or deleted), saved to a folder you choose in your own iCloud Drive. No photos | `Memori/Data/BackupService.swift` |
 | Supporter Pack purchase | At launch (to check whether you own the pack and load its price) and when you tap Buy / Restore | Handled by Apple's StoreKit. Memori sends nothing of its own | `Memori/Data/SupporterStore.swift` |
-| Supporters galaxy: viewing | When you open the galaxy screen | Nothing about you. It downloads the list of supporter stars from the app's public CloudKit database | `Memori/Data/GalaxyService.swift` |
-| Supporters galaxy: adding your star | Only after you buy the Supporter Pack **and** choose to add a star | The star name you type, plus Apple's signed proof of the purchase (product, transaction id, purchase date, store country; no Apple ID or email), so other supporters can see your star | `Memori/Data/GalaxyService.swift` |
 | App Store review prompt | After a big clean-up, at most once per version | Apple's standard `requestReview` prompt | `Memori/Features/Review/DeckResultView.swift` |
 
-To verify, search the source for `URLSession`, `CloudKit`, `CKContainer` or `http`. You'll find no network code
-other than the rows above. The full policy is in [docs/app-store/privacy-policy.md](docs/app-store/privacy-policy.md).
+To verify, search the source for `URLSession`, `CloudKit`, `CKContainer` or `http`. You'll find none of them in the
+app code. The full policy is in [docs/app-store/privacy-policy.md](docs/app-store/privacy-policy.md).
 
 ## Build it yourself
 
@@ -50,13 +49,8 @@ xcodegen -q              # generates Memori.xcodeproj from project.yml
 open Memori.xcodeproj
 ```
 
-The simulator works out of the box. To run on your own iPhone, edit `project.yml` first:
-
-1. Set `DEVELOPMENT_TEAM` to your own team id and change the bundle ids (`com.deploykat.memori…`) to your own.
-2. Turn off the Supporters galaxy, because the CloudKit container belongs to the original developer: remove
-   `CLOUDKIT` from `SWIFT_ACTIVE_COMPILATION_CONDITIONS` **and** delete the `entitlements:` block. Change both together
-   or the app crashes at launch. The galaxy then keeps your star on your phone only.
-3. Run `xcodegen -q` again.
+The simulator works out of the box. To run on your own iPhone, set `DEVELOPMENT_TEAM` in `project.yml` to your own
+team id, change the bundle ids (`com.deploykat.memori…`) to your own, and run `xcodegen -q` again.
 
 ### Tests
 
@@ -71,13 +65,13 @@ sh scripts/test.sh                         # everything, including UI tests (slo
 ```
 Memori/            the app (SwiftUI, Swift 6)
   App/             entry point and tabs
-  Features/        one folder per screen (Swipe, Lab = Magic tab, Review, Stats = Settings, Supporters, …)
+  Features/        one folder per screen (Swipe, Lab = Magic tab, Review, Stats = Settings, …)
   Photos/          all PhotoKit and Vision code
-  Data/            SwiftData models, settings, backup, purchases, galaxy
+  Data/            SwiftData models, settings, backup, purchases
 MemoriKit/         pure logic as a Swift package, with unit tests
 MemoriUITests/     UI tests
 scripts/           build, test, seed and release helpers
-docs/              CloudKit setup, privacy policy, App Store text
+docs/              privacy policy, App Store text
 ```
 
 ## AI disclaimer

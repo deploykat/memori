@@ -24,7 +24,7 @@ final class SupporterStore {
             || UserDefaults.standard.bool(forKey: SettingKey.betaBuild)
     }
 
-    /// v1 keeps videos free to grow the user base: the pack carries only the app icons and the galaxy star.
+    /// v1 keeps videos free to grow the user base: the pack carries the app icons and Focus mode.
     /// Set to true to put videos behind the pack again (every lock reads `hasVideos` / `cachedHasVideos`).
     nonisolated static let videosNeedPack = false
     nonisolated static var cachedHasVideos: Bool { !videosNeedPack || cachedIsSupporter }
@@ -67,17 +67,6 @@ final class SupporterStore {
     func restore() async {
         try? await AppStore.sync()
         await refreshEntitlement()
-    }
-
-    /// The App Store-signed transaction (JWS) of the pack purchase, attached to the galaxy star as proof. Nil when the
-    /// pack isn't really owned (e.g. only forced with `-debugSupporter`).
-    nonisolated static func purchaseProof() async -> String? {
-        for await result in Transaction.currentEntitlements {
-            if case .verified(let t) = result, t.productID == productID, t.revocationDate == nil {
-                return result.jwsRepresentation
-            }
-        }
-        return nil
     }
 
     /// TestFlight builds get the pack for free. The TestFlight binary is the one that ships to the App Store, so this is
