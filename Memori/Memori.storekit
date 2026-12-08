@@ -1,0 +1,32 @@
+{
+  "identifier" : "A1B2C3D4",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "129",
+      "familyShareable" : false,
+      "internalID" : "6740000016",
+      "localizations" : [
+        {
+          "description" : "Support Memori and unlock videos",
+          "displayName" : "Supporter Pack",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.deploykat.memori.supporter",
+      "referenceName" : "Supporter Pack",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "th_TH",
+    "_storefront" : "THA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
