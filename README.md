@@ -13,16 +13,17 @@ Memori is an iPhone app for reviewing your photos and videos one at a time:
 - **Swipe down** to add to an album
 - **Swipe up** to share
 
-It also finds duplicates, similar shots, bursts, blurry photos, screenshots and large videos, and can trim, split or
+It also finds similar shots, bursts, blurry photos, screenshots and large videos, and can trim, split or
 compress videos right from the card.
 
 The source is public so you can check for yourself what the app does with your photos.
 
 ## Privacy
 
-**Memori is 100% private.** Your photos and everything about them stay on your iPhone. Every scan (duplicates, similar shots, blur, people, content tags) runs
+**Memori is 100% private.** Your photos and everything about them stay on your iPhone. Every scan (similar shots, blur, people, content tags) runs
 on-device with Apple's Vision framework. There are no servers, no accounts, no analytics, no ads, no tracking and no
-third-party SDKs: the project has no package dependencies besides its own `MemoriKit`.
+third-party SDKs: the project has no package dependencies besides its own `MemoriKit`. History (the last 500 photos you
+looked at) is a list of photo ids kept on your iPhone, and Clear in History wipes it.
 
 Memori has no database or server of its own, and nothing about you is ever sent to the developer. You don't have to
 take our word for it. Here is everything in the code that can touch the network, and you can check it with a search.
@@ -31,7 +32,7 @@ All of it is Apple's own system frameworks working for you:
 | What | When | What is sent | Where in the code |
 |---|---|---|---|
 | iCloud Photos | Only when a photo you open, edit or share is stored only in iCloud | Apple's Photos framework downloads your own original | `Memori/Photos/` |
-| iCloud Drive backup | Only if you turn on **iCloud Backup** in Settings | A small JSON file with your progress (which photos you kept or deleted), saved to a folder you choose in your own iCloud Drive. No photos | `Memori/Data/BackupService.swift` |
+| iCloud Drive backup | Only if you turn on **iCloud Backup** in Settings | A small JSON file with your progress (which photos you kept or deleted) and your History list (photo ids only), saved to a folder you choose in your own iCloud Drive. No photos | `Memori/Data/BackupService.swift` |
 | Supporter Pack purchase | At launch (to check whether you own the pack and load its price) and when you tap Buy / Restore | Handled by Apple's StoreKit. Memori sends nothing of its own | `Memori/Data/SupporterStore.swift` |
 | App Store review prompt | After a big clean-up, at most once per version | Apple's standard `requestReview` prompt | `Memori/Features/Review/DeckResultView.swift` |
 
@@ -95,6 +96,11 @@ if you distribute a modified version, it must stay open under the same license.
 
 The name **Memori** and the app icon artwork are not covered by the license. Please don't publish a copy of the app
 under the Memori name or with its icons.
+
+## Support
+
+Memori is free, with an optional Supporter Pack in the app. If you'd like to support development another way, you can
+[sponsor me on GitHub](https://github.com/sponsors/deploykat).
 
 ## Contributing
 
