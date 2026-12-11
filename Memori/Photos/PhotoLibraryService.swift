@@ -133,7 +133,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
     func requestAccess() async {
         status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         observeIfAllowed()
-        version += 1 // RootView re-runs indexing + duplicate scan
+        version += 1 // RootView re-runs indexing + analysis scan
     }
 
     /// Rebuilds month counts and decks after the Photos/Videos/Both setting changes.

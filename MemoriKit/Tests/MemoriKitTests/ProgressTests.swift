@@ -53,14 +53,6 @@ import Testing
         #expect(back.map(\.key) == buckets.map(\.key))
         #expect(back.first?.assetIDs == ["a", "b"])
     }
-
-    @Test func detectsOlderImports() {
-        // 10 known, now 15, but only 3 newer than the cursor → 2 were imported with older dates.
-        #expect(DuplicateGrouper.needsFullRescan(knownCount: 10, currentCount: 15, newerThanCursor: 3))
-        #expect(!DuplicateGrouper.needsFullRescan(knownCount: 10, currentCount: 13, newerThanCursor: 3))
-        #expect(!DuplicateGrouper.needsFullRescan(knownCount: 10, currentCount: 8, newerThanCursor: 0)) // deletions
-        #expect(!DuplicateGrouper.needsFullRescan(knownCount: 0, currentCount: 50, newerThanCursor: 50)) // first scan
-    }
 }
 
 @Suite struct IncrementalMonthIndexTests {

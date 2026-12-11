@@ -5,7 +5,7 @@ import Testing
 @Suite struct SimilarGrouperTests {
     let t0 = Date(timeIntervalSince1970: 1_700_000_000)
 
-    func items(_ times: [TimeInterval]) -> [DuplicateGrouper.Item] {
+    func items(_ times: [TimeInterval]) -> [SimilarGrouper.Item] {
         times.enumerated().map { .init(id: "p\($0.offset)", date: t0.addingTimeInterval($0.element), pixelWidth: 4000, pixelHeight: 3000) }
     }
 
@@ -39,12 +39,6 @@ import Testing
         let list = items((0..<(SimilarGrouper.maxSize + 3)).map { TimeInterval($0) })
         let groups = SimilarGrouper.group(list) { _, _ in 0.1 }
         #expect(groups.map(\.count) == [SimilarGrouper.maxSize, 3])
-    }
-
-    @Test func groupInsideADuplicateGroupIsCovered() {
-        #expect(SimilarGrouper.isCovered(["a", "b"], byDuplicates: [["a", "b", "c"]]))
-        #expect(!SimilarGrouper.isCovered(["a", "b", "d"], byDuplicates: [["a", "b", "c"]]))
-        #expect(!SimilarGrouper.isCovered(["a", "d"], byDuplicates: [["a", "b"], ["d", "e"]]))
     }
 
     @Test func foldInsertsNewGroup() {

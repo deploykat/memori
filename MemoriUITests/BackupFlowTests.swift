@@ -54,6 +54,9 @@ final class BackupFlowTests: XCTestCase {
         sleep(2)
         attach(app, "after-backup")
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder + "/Memori-backup.json"))
+        // History is in the file too: the 3 kept photos and the one left on top.
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: folder + "/Memori-backup.json"))) as? [String: Any]
+        XCTAssertEqual((json?["history"] as? [Any])?.count, 4)
         app.terminate()
 
         // 3. Wipe
@@ -66,6 +69,12 @@ final class BackupFlowTests: XCTestCase {
         let restored = app.staticTexts.matching(NSPredicate(format: "identifier == 'stat.swiped' AND label == '3'")).firstMatch
         XCTAssertTrue(restored.waitForExistence(timeout: 10))
         attach(app, "after-restore")
+        app.tabBars.buttons["Memories"].tap()
+        app.buttons["home.history"].tap()
+        let thumbs = app.descendants(matching: .any).matching(identifier: "history.thumb")
+        XCTAssertTrue(thumbs.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(thumbs.count, 4)
+        attach(app, "history-after-restore")
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {

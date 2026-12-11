@@ -28,6 +28,29 @@ final class SettingsTests: XCTestCase {
         attach(app, "share-caption-settings")
     }
 
+    /// Settings → About: open source, private, on-device, and a link to the source that opens Safari.
+    func testAboutSectionLinksToSource() {
+        let app = XCUIApplication()
+        app.launchArguments = XCUIApplication.skipIntro
+        app.launch()
+        app.grantPhotosIfNeeded()
+        app.tabBars.buttons["Settings"].tap()
+
+        let link = app.buttons["settings.sourceCode"]
+        for _ in 0..<10 where !link.isHittable { app.swipeUp() }
+        XCTAssertTrue(link.isHittable)
+        XCTAssertTrue(app.staticTexts["Open Source"].exists)
+        XCTAssertTrue(app.staticTexts["GPL-3.0"].exists)
+        XCTAssertTrue(app.staticTexts["100% Private"].exists)
+        XCTAssertTrue(app.staticTexts["Photos never leave your iPhone"].exists)
+        attach(app, "settings-about")
+
+        link.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10), "the link opens Safari")
+        app.activate()
+    }
+
     /// Appearance picker (Auto by default) switches to Dark and back; AMOLED is its own switch, off by default;
     /// Respect Silent Mode starts off.
     func testAppearanceAndSilentMode() {

@@ -17,8 +17,27 @@ import Testing
                 .init(localID: "L2", cloudID: nil, decision: .delete, date: Date(timeIntervalSince1970: 2), deletedAt: nil, bytes: 20, isScreenshot: true, isVideo: false),
                 .init(localID: "L3", cloudID: "C3", decision: .delete, date: Date(timeIntervalSince1970: 3), deletedAt: Date(timeIntervalSince1970: 4), bytes: 30, isScreenshot: false, isVideo: true),
             ],
-            bookmarks: [.init(localID: "L1", cloudID: "C1", date: Date(timeIntervalSince1970: 5))]
+            bookmarks: [.init(localID: "L1", cloudID: "C1", date: Date(timeIntervalSince1970: 5))],
+            history: [.init(localID: "L5", cloudID: "C5"), .init(localID: "L1", cloudID: "C1"), .init(localID: "L6", cloudID: nil)]
         )
+    }
+
+    @Test func historyRemapsToThisDeviceInOrder() {
+        // New device: C5 → N5, C1 → N1; L6 has no cloud id and isn't here.
+        let ids = BackupSnapshot.remap(snapshot().history ?? [], cloudToLocal: ["C5": "N5", "C1": "N1"], existingLocal: [])
+        #expect(ids == ["N5", "N1"])
+        let same = BackupSnapshot.remap(snapshot().history ?? [], cloudToLocal: [:], existingLocal: ["L6", "L1"])
+        #expect(same == ["L1", "L6"])
+    }
+
+    @Test func backupWithoutHistoryStillDecodes() throws {
+        var s = snapshot()
+        s.history = nil
+        var json = try JSONSerialization.jsonObject(with: BackupSnapshot.encode(s)) as! [String: Any]
+        json.removeValue(forKey: "history")
+        let old = try BackupSnapshot.decode(JSONSerialization.data(withJSONObject: json))
+        #expect(old.history == nil)
+        #expect(old.reviews.count == 3)
     }
 
     @Test func roundTripsThroughJSON() throws {

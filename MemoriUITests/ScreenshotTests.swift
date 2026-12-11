@@ -26,9 +26,9 @@ final class ScreenshotTests: XCTestCase {
         while (noPeople.value as? String) != "ready", Date() < deadline { sleep(2) }
         shot(app, "1-home")
 
-        app.buttons["mode.duplicates"].tap()
+        app.buttons["mode.similar"].tap()
         sleep(3)
-        shot(app, "3-duplicates")
+        shot(app, "3-similar")
         app.navigationBars.buttons.firstMatch.tap()
 
         app.tabBars.buttons["Magic"].tap()

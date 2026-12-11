@@ -84,6 +84,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("settings.replayIntro")
                     }
                     supportSection
+                    aboutSection
                 }
                 .listRowBackground(theme.surface)
             }
@@ -100,6 +101,34 @@ struct SettingsView: View {
             set: { new in
                 if supporter.hasVideos || new == .photos { mediaFilter = new } else { showPack = true }
             })
+    }
+
+    static let sourceURL = URL(string: "https://github.com/deploykat/memori")!
+
+    /// Open source, private, everything on the phone: the README's Privacy section has the details.
+    private var aboutSection: some View {
+        Section {
+            LabeledContent {
+                Text("GPL-3.0").foregroundStyle(theme.secondary)
+            } label: {
+                Label("Open Source", systemImage: "chevron.left.forwardslash.chevron.right")
+            }
+            .accessibilityIdentifier("settings.openSource")
+            Label("100% Private", systemImage: "lock.fill")
+                .accessibilityIdentifier("settings.private")
+            Label("Photos never leave your iPhone", systemImage: "iphone")
+                .accessibilityIdentifier("settings.onDevice")
+            Link(destination: Self.sourceURL) {
+                HStack {
+                    Label("Source Code", systemImage: "link")
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(theme.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.sourceCode")
+        } header: {
+            Text("About")
+        }
     }
 
     private var supportSection: some View {

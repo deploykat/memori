@@ -1,7 +1,7 @@
 import BackgroundTasks
 import Foundation
 
-/// Lets iOS continue the photo analysis (people, quality, duplicates) while the app is closed (typically overnight on the charger).
+/// Lets iOS continue the photo analysis (people, quality, Similar) while the app is closed (typically overnight on the charger).
 enum BackgroundScan {
     nonisolated static let identifier = "com.deploykat.memori.scan"
 

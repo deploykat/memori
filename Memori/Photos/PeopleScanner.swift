@@ -10,14 +10,13 @@ import os
 /// The one background pass over the library, newest first and resumable by photo id.
 /// Each photo's thumbnail is loaded once and used for: people (faces/bodies), an aesthetics score
 /// (blurry / low quality), documents & content labels, camera EXIF (saved from other apps), and
-/// a feature print to find near-duplicates (within a minute) and Similar shots (within a few minutes).
+/// a feature print to find Similar shots (within a few minutes).
 @Observable
 final class PeopleScanner {
     private let context: ModelContext
-    private let duplicates: DuplicateScanner
-    /// Analysis finished; may still need the duplicate / similar comparison.
+    private let similar: SimilarScanner
+    /// Analysis finished; may still need the Similar comparison.
     private var analysed: Set<String> = []
-    private var dupChecked: Set<String> = []
     private var similarChecked: Set<String> = []
     /// Category membership, newest first.
     private(set) var noPeopleIDs: [String] = []
@@ -43,10 +42,10 @@ final class PeopleScanner {
     private let container: ModelContainer
     private var restored = false
 
-    init(context: ModelContext, duplicates: DuplicateScanner) {
+    init(context: ModelContext, similar: SimilarScanner) {
         self.context = context
         self.container = context.container
-        self.duplicates = duplicates
+        self.similar = similar
     }
 
     /// Loads earlier results on a background context (tens of thousands of rows on big libraries),
@@ -56,7 +55,6 @@ final class PeopleScanner {
         restored = true
         let saved = await Perf.measure("load.analysis") { await Self.loadSaved(container) }
         analysed = saved.analysed
-        dupChecked = saved.dupChecked
         similarChecked = saved.similarChecked
         noPeopleIDs = saved.noPeople
         lowQualityIDs = saved.lowQuality
@@ -67,7 +65,6 @@ final class PeopleScanner {
 
     private struct Saved: Sendable {
         var analysed = Set<String>()
-        var dupChecked = Set<String>()
         var similarChecked = Set<String>()
         var noPeople: [String] = []
         var lowQuality: [String] = []
@@ -82,7 +79,6 @@ final class PeopleScanner {
         let rows = (try? context.fetch(FetchDescriptor<PeopleScanResult>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         var out = Saved()
         for row in rows {
-            if row.dupChecked { out.dupChecked.insert(row.assetID) }
             if row.similarChecked { out.similarChecked.insert(row.assetID) }
             if row.isScreenshot { out.analysed.insert(row.assetID); continue }
             // Rows from before the quality/EXIF/label analysis existed get analysed again.
@@ -123,13 +119,12 @@ final class PeopleScanner {
         await restore()
         guard !isScanning else { return }
         isScanning = true
-        duplicates.isScanning = true
-        defer { isScanning = false; duplicates.isScanning = false }
+        similar.isScanning = true
+        defer { isScanning = false; similar.isScanning = false }
 
-        let plan = await Self.plan(analysed: analysed, dupChecked: dupChecked, similarChecked: similarChecked,
-                                   legacyDupCutoff: duplicates.legacyScannedThrough)
+        let plan = await Self.plan(analysed: analysed, similarChecked: similarChecked)
         progress = PeopleScanProgress(total: plan.timeline.count, scanned: plan.timeline.count - plan.jobs.count)
-        duplicates.progress = progress.fraction
+        similar.progress = progress.fraction
         // The analysis categories are done once no job left needs analysing; the rest only compares photos
         // (e.g. the Similar pass over an already analysed library), which shouldn't bring back their scan rings.
         let lastAnalyze = plan.jobs.lastIndex(where: \.analyze) ?? -1
@@ -138,11 +133,10 @@ final class PeopleScanner {
         while index < plan.jobs.count, !Task.isCancelled, ScanGate.isAllowedNow {
             let chunk = Array(plan.jobs[index..<min(index + Self.chunkSize, plan.jobs.count)])
             let out = await Perf.measure("scan.analysis.chunk\(chunk.count)") { await Self.process(chunk, timeline: plan.timeline) }
-            duplicates.merge(out.groups)
-            duplicates.mergeSimilar(out.similarGroups)
+            similar.merge(out.similarGroups)
             save(out.results, chunk: chunk, timeline: plan.timeline)
             progress.record(chunk.map { plan.timeline[$0.index].id }, withoutPeople: out.results.filter { $0.analysis?.hasPeople == false }.map(\.id))
-            duplicates.progress = progress.fraction
+            similar.progress = progress.fraction
             try? context.save()
             index += chunk.count
             if index > lastAnalyze { isComplete = true }
@@ -150,7 +144,7 @@ final class PeopleScanner {
         if index >= plan.jobs.count { isComplete = true }
     }
 
-    /// Writes rows for a processed chunk; photos that only needed the duplicate check keep their analysis.
+    /// Writes rows for a processed chunk; photos that only needed the Similar check keep their analysis.
     private func save(_ results: [Result], chunk: [Job], timeline: [Entry]) {
         let ids = results.map(\.id)
         let existing = (try? context.fetch(FetchDescriptor<PeopleScanResult>(predicate: #Predicate { ids.contains($0.assetID) }))) ?? []
@@ -162,7 +156,6 @@ final class PeopleScanner {
                 rows[r.id] = new
                 return new
             }()
-            if r.dupChecked { row.dupChecked = true; dupChecked.insert(r.id) }
             if r.similarChecked { row.similarChecked = true; similarChecked.insert(r.id) }
             if r.isScreenshot {
                 row.isScreenshot = true
@@ -184,7 +177,7 @@ final class PeopleScanner {
 
     // MARK: - Background work
 
-    /// Every image in date order (oldest first), so duplicate neighbours are found by index.
+    /// Every image in date order (oldest first), so Similar neighbours are found by index.
     struct Entry: Sendable {
         let id: String
         let date: Date
@@ -196,7 +189,6 @@ final class PeopleScanner {
     struct Job: Sendable {
         let index: Int
         let analyze: Bool
-        let dup: Bool
         let similar: Bool
     }
 
@@ -207,8 +199,7 @@ final class PeopleScanner {
     }
 
     @concurrent
-    private nonisolated static func plan(analysed: Set<String>, dupChecked: Set<String>, similarChecked: Set<String>,
-                                         legacyDupCutoff: Date?) async -> Plan {
+    private nonisolated static func plan(analysed: Set<String>, similarChecked: Set<String>) async -> Plan {
         let opts = PHFetchOptions()
         opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
         let r = PHAsset.fetchAssets(with: .image, options: opts)
@@ -228,10 +219,8 @@ final class PeopleScanner {
             let analyze = !e.isScreenshot && !analysed.contains(e.id)
             // The old cursor scan already compared photos up to its date — unless a photo is new to us
             // (no analysis yet), which catches photos imported later with an older date.
-            let coveredByLegacy = legacyDupCutoff.map { e.date <= $0 && (analysed.contains(e.id) || e.isScreenshot) } ?? false
-            let dup = !dupChecked.contains(e.id) && !coveredByLegacy
             let similar = !e.isScreenshot && !similarChecked.contains(e.id)
-            if analyze || dup || similar { jobs.append(Job(index: i, analyze: analyze, dup: dup, similar: similar)) }
+            if analyze || similar { jobs.append(Job(index: i, analyze: analyze, similar: similar)) }
         }
         #if DEBUG
         log.notice("queue \(jobs.count) of \(timeline.count) images")
@@ -253,13 +242,11 @@ final class PeopleScanner {
         let date: Date
         let isScreenshot: Bool
         let analysis: Analysis?
-        let dupChecked: Bool
         let similarChecked: Bool
     }
 
     struct ChunkOutput: Sendable {
         var results: [Result]
-        var groups: [(ids: [String], firstDate: Date)]
         var similarGroups: [(ids: [String], firstDate: Date)]
     }
 
@@ -276,10 +263,10 @@ final class PeopleScanner {
 
     @concurrent
     private nonisolated static func process(_ chunk: [Job], timeline: [Entry]) async -> ChunkOutput {
-        let window = chunk.contains(where: \.similar) ? max(SimilarGrouper.window, DuplicateGrouper.window) : DuplicateGrouper.window
-        // Duplicate / Similar candidates: each photo to check plus its time-neighbours on either side.
+        let window = SimilarGrouper.window
+        // Similar candidates: each photo to check plus its time-neighbours on either side.
         var neighbourhood = Set<Int>()
-        for job in chunk where job.dup || job.similar {
+        for job in chunk where job.similar {
             neighbourhood.insert(job.index)
             var j = job.index - 1
             while j >= 0, timeline[job.index].date.timeIntervalSince(timeline[j].date) <= window { neighbourhood.insert(j); j -= 1 }
@@ -287,7 +274,7 @@ final class PeopleScanner {
             while j < timeline.count, timeline[j].date.timeIntervalSince(timeline[job.index].date) <= window { neighbourhood.insert(j); j += 1 }
         }
         let near = neighbourhood.sorted()
-        // Lone photos can't be near-duplicates, so only photos with a neighbour get a feature print.
+        // Lone photos can't be Similar, so only photos with a neighbour get a feature print.
         var needsPrint = Set<Int>()
         for (a, b) in zip(near, near.dropFirst()) where timeline[b].date.timeIntervalSince(timeline[a].date) <= window {
             needsPrint.insert(a); needsPrint.insert(b)
@@ -323,20 +310,14 @@ final class PeopleScanner {
             }
         }
 
-        func item(_ i: Int) -> DuplicateGrouper.Item {
-            DuplicateGrouper.Item(id: timeline[i].id, date: timeline[i].date, pixelWidth: timeline[i].pixelWidth, pixelHeight: timeline[i].pixelHeight)
+        func item(_ i: Int) -> SimilarGrouper.Item {
+            SimilarGrouper.Item(id: timeline[i].id, date: timeline[i].date, pixelWidth: timeline[i].pixelWidth, pixelHeight: timeline[i].pixelHeight)
         }
         func distance(_ a: Int, _ b: Int) -> Float? {
             guard let a = prints[a], let b = prints[b] else { return nil }
             var d: Float = 0
             return (try? a.computeDistance(&d, to: b)) != nil ? d : nil
         }
-        let items = near.map(item)
-        let checked = Set(chunk.filter(\.dup).map { timeline[$0.index].id })
-        let groups = DuplicateGrouper.group(items) { distance(near[$0], near[$1]) }
-        // Keep groups that involve a newly checked photo; the rest were found before (and may be resolved).
-        .filter { !checked.isDisjoint(with: $0) }
-
         // Similar skips screenshots: a run of chat screenshots looks alike but isn't the same moment.
         let shots = near.filter { !timeline[$0].isScreenshot }
         let similarChecked = Set(chunk.filter(\.similar).map { timeline[$0.index].id })
@@ -346,7 +327,6 @@ final class PeopleScanner {
         for (a, b) in zip(shots, shots.dropFirst()) where similarChecked.contains(timeline[b].id) {
             if let d = distance(a, b) { log.debug("similar distance \(d, format: .fixed(precision: 3)) \(timeline[a].id, privacy: .public) \(timeline[b].id, privacy: .public)") }
         }
-        let dates = Dictionary(items.map { ($0.id, $0.date) }, uniquingKeysWith: { a, _ in a })
 
         let results = chunk.map { job in
             let e = timeline[job.index]
@@ -354,11 +334,10 @@ final class PeopleScanner {
             // every category rather than being guessed into one.
             let analysis = job.analyze ? (analyses[job.index] ?? Analysis(hasPeople: true, quality: 1, isUtility: false, fromCamera: nil, faces: 0, labels: [])) : nil
             return Result(id: e.id, date: e.date, isScreenshot: e.isScreenshot, analysis: analysis,
-                          dupChecked: job.dup, similarChecked: job.similar)
+                          similarChecked: job.similar)
         }
         let similarDates = Dictionary(shots.map { (timeline[$0].id, timeline[$0].date) }, uniquingKeysWith: { a, _ in a })
-        return ChunkOutput(results: results, groups: groups.map { ($0, dates[$0[0]] ?? .distantPast) },
-                           similarGroups: similarGroups.map { ($0, similarDates[$0[0]] ?? .distantPast) })
+        return ChunkOutput(results: results, similarGroups: similarGroups.map { ($0, similarDates[$0[0]] ?? .distantPast) })
     }
 
     /// Loads one thumbnail and runs whatever this photo needs on it.

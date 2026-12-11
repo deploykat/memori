@@ -17,6 +17,7 @@ struct SwipeDeckView: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(OnboardingState.self) private var onboarding
     @Environment(SupporterStore.self) private var supporter
+    @Environment(HistoryStore.self) private var history
     /// Focus mode (supporters): tap the photo to hide everything but it, on pure black, like the Photos app.
     @State private var focused = false
     /// "Tap anywhere to exit" shows for a moment after entering Focus.
@@ -82,6 +83,10 @@ struct SwipeDeckView: View {
             if finished == true { setFocus(false) }
             // While the album picker is up the last card may still come back.
             if finished == true, albumCard == nil { finish() }
+        }
+        // Whatever reaches the top of the deck counts as seen (swiped or not), for History.
+        .onChange(of: deck?.cards.first?.id, initial: true) { _, id in
+            if let id { history.seen(id) }
         }
         .onChange(of: albumCard?.id) { _, id in
             // A sheet over the deck ends any drag; don't leave the next card showing behind the top one.

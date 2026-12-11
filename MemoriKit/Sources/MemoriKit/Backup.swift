@@ -49,13 +49,27 @@ public struct BackupSnapshot: Codable, Equatable, Sendable {
     public var unlocked: [String: Date]
     public var reviews: [Review]
     public var bookmarks: [Bookmark]
+    /// History tab (photos seen in decks), newest first. nil in backups made before History existed.
+    public var history: [HistoryEntry]?
 
-    public init(createdAt: Date, game: GameState, unlocked: [String: Date], reviews: [Review], bookmarks: [Bookmark]) {
+    public struct HistoryEntry: Codable, Equatable, Sendable {
+        public var localID: String
+        public var cloudID: String?
+
+        public init(localID: String, cloudID: String?) {
+            self.localID = localID
+            self.cloudID = cloudID
+        }
+    }
+
+    public init(createdAt: Date, game: GameState, unlocked: [String: Date], reviews: [Review], bookmarks: [Bookmark],
+                history: [HistoryEntry]? = nil) {
         self.createdAt = createdAt
         self.game = game
         self.unlocked = unlocked
         self.reviews = reviews
         self.bookmarks = bookmarks
+        self.history = history
     }
 
     public static func encode(_ s: BackupSnapshot) throws -> Data {
@@ -86,6 +100,14 @@ public struct BackupSnapshot: Codable, Equatable, Sendable {
             }
             if existingLocal.contains(r.localID) || r.deletedAt != nil { return r }
             return nil
+        }
+    }
+
+    /// History ids on this device, in the backed-up order: cloud id match first, then the same local id.
+    public static func remap(_ history: [HistoryEntry], cloudToLocal: [String: String], existingLocal: Set<String>) -> [String] {
+        history.compactMap { h in
+            if let c = h.cloudID, let local = cloudToLocal[c] { return local }
+            return existingLocal.contains(h.localID) ? h.localID : nil
         }
     }
 

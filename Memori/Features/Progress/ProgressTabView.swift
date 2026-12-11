@@ -9,7 +9,7 @@ struct ProgressTabView: View {
     @Environment(ReviewStore.self) private var reviews
     @Environment(GameStore.self) private var game
     @Environment(AlbumStore.self) private var albumStore
-    @Environment(DuplicateScanner.self) private var duplicates
+    @Environment(SimilarScanner.self) private var similar
     @Environment(PeopleScanner.self) private var analysis
 
     @State private var weeks: [ProgressStats.Week] = []
@@ -32,7 +32,7 @@ struct ProgressTabView: View {
     private var refreshKey: [Int] {
         guard isVisible else { return [] }
         return [reviews.reviewed.count, library.version, library.months.count, library.sizes == nil ? 0 : 1,
-                game.state.totalDeleted, duplicates.groups.count, duplicates.similarGroups.count, library.bursts.count,
+                game.state.totalDeleted, similar.groups.count, library.bursts.count,
                 analysis.lowQualityIDs.count, analysis.documentIDs.count, analysis.savedIDs.count]
     }
 
@@ -55,10 +55,10 @@ struct ProgressTabView: View {
             .navigationDestination(for: DeckSource.self) { SwipeDeckView(source: $0, title: $0.title) }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
-                case .duplicates: GroupResolveView()
                 case .similar: GroupResolveView(kind: .similar)
                 case .bursts: GroupResolveView(kind: .bursts)
                 case .trash: TrashView()
+                case .history: HistoryView()
                 }
             }
             .onAppear { isVisible = true }
@@ -284,13 +284,11 @@ struct ProgressTabView: View {
         let reviewed = reviews.reviewed
         let months = library.months
         let sizes = library.sizes
-        // Duplicates/Bursts: everything except one keeper per group could go.
-        let dupGroups = duplicates.groups.map(\.assetIDs)
+        // Bursts: everything except the picked frames could go.
         let burstGroups = library.bursts.map { ($0.assetIDs, $0.picks) }
-        let (dupExtras, burstExtras) = await Self.groupExtras(dupGroups, burstGroups, reviewed: reviewed)
+        let burstExtras = await Self.burstExtras(burstGroups)
         let candidates: [(title: String, symbol: String, ids: [String], route: Route)] = sizes.map { sizes in [
             ("Large Videos", "film.stack", SupporterStore.cachedHasVideos ? sizes.videoIDs : [], .deck(.videos)),
-            ("Duplicates", "square.on.square", dupExtras, .group(.duplicates)),
             ("Bursts", "square.stack.3d.down.right", burstExtras, .group(.bursts)),
             ("Screenshots", "camera.viewfinder", sizes.screenshotIDs, .deck(.screenshots)),
             ("Blurry", "camera.filters", analysis.lowQualityIDs, .deck(.lowQuality)),
@@ -308,10 +306,8 @@ struct ProgressTabView: View {
     }
 
     @concurrent
-    private nonisolated static func groupExtras(_ dups: [[String]], _ bursts: [([String], Set<String>)], reviewed: Set<String>) async -> ([String], [String]) {
-        let dupExtras = dups.filter { $0.count(where: { !reviewed.contains($0) }) >= 2 }.flatMap { $0.dropFirst() }
-        let burstExtras = bursts.flatMap { ids, picks in ids.filter { !picks.contains($0) } }
-        return (dupExtras, burstExtras)
+    private nonisolated static func burstExtras(_ bursts: [([String], Set<String>)]) async -> [String] {
+        bursts.flatMap { ids, picks in ids.filter { !picks.contains($0) } }
     }
 
     private struct Computed: Sendable {

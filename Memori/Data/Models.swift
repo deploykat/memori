@@ -70,7 +70,7 @@ final class DuplicateGroupRecord {
     var assetIDs: [String]
     var firstDate: Date
     var resolved: Bool
-    /// A "Similar" group (same moment, looser match) rather than near-identical Duplicates.
+    /// True for Similar groups. False rows are from the removed Duplicates category and are ignored.
     var isSimilar: Bool = false
 
     init(assetIDs: [String], firstDate: Date, isSimilar: Bool = false) {
@@ -81,7 +81,7 @@ final class DuplicateGroupRecord {
     }
 }
 
-/// Singleton left from the old date-cursor duplicate scan; now only read to skip photos it already compared.
+/// Singleton left from the old date-cursor duplicate scan. Unused; kept so existing stores open without a migration.
 @Model
 final class DuplicateScanCursor {
     var scannedThrough: Date
@@ -109,11 +109,11 @@ final class PeopleScanResult {
     var faceCount: Int? = nil
     /// Comma-separated Vision classifier labels (Lab content filters); nil = not classified yet.
     var labels: String? = nil
-    /// Compared against its time-neighbours for near-duplicates.
+    /// Compared for the removed Duplicates category. Unused; kept so existing stores open without a migration.
     var dupChecked: Bool = false
     /// Compared against its time-neighbours for Similar groups (added later, so old rows get a second pass).
     var similarChecked: Bool = false
-    /// Screenshots get a row only for duplicate tracking; they're in no analysis category.
+    /// Rows written for screenshots by the old Duplicates scan; they're in no analysis category.
     var isScreenshot: Bool = false
 
     init(assetID: String, hasPeople: Bool, date: Date) {

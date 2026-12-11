@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home → Categories: collapsed by default to the first four tiles (Recents, On This Day, Duplicates, Random),
+/// Home → Categories: collapsed by default to the first four tiles (Recents, On This Day, Similar, Random),
 /// opens with the header, and stays the way it was left.
 final class HomeCategoriesTests: XCTestCase {
     private func launch() -> XCUIApplication {

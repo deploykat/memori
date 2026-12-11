@@ -1,15 +1,15 @@
 import XCTest
 
 final class NewFeaturesTests: XCTestCase {
-    func testRecentsRailInfoDuplicatesNoPeople() throws {
+    func testRecentsRailInfoSimilarNoPeople() throws {
         let app = XCUIApplication()
-        // Earlier tests may have decided on the duplicate photos; start clean.
+        // Earlier tests may have decided on the similar photos; start clean.
         app.launchArguments = XCUIApplication.skipIntro + ["-debugSupporter", "YES", "-debugResetData", "YES"]
         app.launch()
         app.grantPhotosIfNeeded()
 
         XCTAssertTrue(app.buttons["mode.recents"].waitForExistence(timeout: 10))
-        sleep(3) // let the duplicate scan run
+        sleep(3) // let the analysis scan run
         attach(app, "home")
 
         // Recents deck: header, rail, info sheet
@@ -46,17 +46,17 @@ final class NewFeaturesTests: XCTestCase {
             app.buttons["deck.back"].tap()
         }
 
-        // Duplicates
-        app.buttons["mode.duplicates"].tap()
+        // Similar
+        app.buttons["mode.similar"].tap()
         let delete = app.buttons.matching(NSPredicate(format: "label CONTAINS 'DELETE'")).firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 20))
         sleep(1)
-        attach(app, "duplicates")
+        attach(app, "similar")
         // Press and hold → large preview with keep/delete action
         app.buttons["dup.tile"].firstMatch.press(forDuration: 1.2)
         let action = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'This One'")).firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: 3))
-        attach(app, "duplicates-preview")
+        attach(app, "similar-preview")
         action.tap() // the menu action flips keep/delete and closes the preview
         let closed = Date().addingTimeInterval(5)
         while action.exists, Date() < closed { usleep(200_000) }
@@ -70,13 +70,13 @@ final class NewFeaturesTests: XCTestCase {
         delete.tap()
         sleep(1)
         XCTAssertNotEqual(groupsLeft.label, before, "delete after long-press preview did nothing")
-        attach(app, "duplicates-after")
+        attach(app, "similar-after")
         // Leaving with photos marked for deletion asks to confirm, like other decks.
         // (If that was the last group, the review opens by itself.)
-        if app.buttons["duplicates.back"].waitForExistence(timeout: 2) { app.buttons["duplicates.back"].tap() }
+        if app.buttons["groups.back"].waitForExistence(timeout: 2) { app.buttons["groups.back"].tap() }
         let later = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Later'")).firstMatch
         XCTAssertTrue(later.waitForExistence(timeout: 5))
-        attach(app, "duplicates-review")
+        attach(app, "similar-review")
         later.tap()
         XCTAssertTrue(app.buttons["mode.random"].waitForExistence(timeout: 5))
 

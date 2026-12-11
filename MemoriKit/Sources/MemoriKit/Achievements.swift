@@ -66,7 +66,7 @@ public enum Achievements {
         .init(id: "screenshots.500", title: "Screenshot Sweep", detail: "Let go of 500 screenshots", symbol: "camera.viewfinder", metric: .screenshotsDeleted, target: 500),
         .init(id: "video.1g.day", title: "Making Room", detail: "Let go of over 1 GB of video in one day", symbol: "film.stack", metric: .maxVideoBytesInDay, target: GB),
         .init(id: "onthisday.7", title: "Nostalgia", detail: "Use On This Day on 7 days", symbol: "clock.arrow.circlepath", metric: .onThisDayDays, target: 7),
-        .init(id: "duplicates.50", title: "Twin Finder", detail: "Resolve 50 duplicate groups", symbol: "square.on.square", metric: .duplicateGroupsResolved, target: 50),
+        .init(id: "duplicates.50", title: "Twin Finder", detail: "Resolve 50 similar groups", symbol: "square.on.square", metric: .duplicateGroupsResolved, target: 50),
         .init(id: "like.first", title: "First Like", detail: "Like a photo", symbol: "heart.fill", metric: .likes, target: 1),
     ]
 

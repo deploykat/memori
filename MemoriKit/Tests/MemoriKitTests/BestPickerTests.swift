@@ -2,55 +2,6 @@ import Foundation
 import Testing
 @testable import MemoriKit
 
-@Suite struct DuplicateGrouperTests {
-    let t0 = Date(timeIntervalSince1970: 1_700_000_000)
-
-    func item(_ id: String, _ dt: TimeInterval, _ w: Int = 4000, _ h: Int = 3000) -> DuplicateGrouper.Item {
-        .init(id: id, date: t0.addingTimeInterval(dt), pixelWidth: w, pixelHeight: h)
-    }
-
-    @Test func similarNeighboursWithinWindowGroup() {
-        let items = [item("a", 0), item("b", 5), item("c", 30), item("d", 500)]
-        let similar: Set<Set<String>> = [["a", "b"], ["b", "c"]]
-        let groups = DuplicateGrouper.group(items) { i, j in
-            similar.contains([items[i].id, items[j].id]) ? 0.1 : 0.9
-        }
-        #expect(groups == [["a", "b", "c"]])
-    }
-
-    @Test func similarButFarApartInTimeDoNotGroup() {
-        let items = [item("a", 0), item("b", 61)]
-        #expect(DuplicateGrouper.group(items) { _, _ in 0.0 }.isEmpty)
-    }
-
-    @Test func distanceAtThresholdIsNotDuplicate() {
-        let items = [item("a", 0), item("b", 1)]
-        #expect(DuplicateGrouper.group(items) { _, _ in DuplicateGrouper.threshold }.isEmpty)
-    }
-
-    @Test func missingFeaturePrintStillAllowsExactMatch() {
-        let items = [item("a", 0), item("x", 3600, 100, 100), item("b", 0), item("c", 0, 1000, 1000)]
-            .sorted { $0.date < $1.date }
-        let groups = DuplicateGrouper.group(items) { _, _ in nil }
-        #expect(groups == [["a", "b"]])
-    }
-
-    @Test func exactMatchesFarApartInListGroup() {
-        // same timestamp & size but separated by many items in between
-        var items = [item("a", 0)]
-        for k in 1...10 { items.append(item("n\(k)", 0.5, 10 + k, 10)) }
-        items.append(item("b", 0.9))  // within same second → exact
-        let groups = DuplicateGrouper.group(items) { _, _ in nil }
-        #expect(groups == [["a", "b"]])
-    }
-
-    @Test func groupsAreOrderedByFirstAppearance() {
-        let items = [item("a", 0), item("b", 1), item("c", 1000), item("d", 1001)]
-        let groups = DuplicateGrouper.group(items) { _, _ in 0.0 }
-        #expect(groups == [["a", "b"], ["c", "d"]])
-    }
-}
-
 @Suite struct BestPickerTests {
     func c(_ id: String, fav: Bool = false, px: Int = 100, bytes: Int64 = 1, dt: TimeInterval = 0) -> BestPicker.Candidate {
         .init(id: id, isFavorite: fav, pixels: px, bytes: bytes, date: Date(timeIntervalSince1970: dt))

@@ -4,23 +4,21 @@ import MemoriKit
 
 /// Which kind of photo groups the group screen resolves.
 enum GroupKind: Hashable {
-    case duplicates, similar, bursts
+    case similar, bursts
 
     var title: String {
         switch self {
-        case .duplicates: "Duplicates"
         case .similar: "Similar"
         case .bursts: "Bursts"
         }
     }
     var mode: DeckMode {
         switch self {
-        case .duplicates: .duplicates
         case .similar: .similar
         case .bursts: .bursts
         }
     }
-    /// Groups stored by the analysis pass (Duplicates / Similar), as opposed to iPhone bursts.
+    /// Groups stored by the analysis pass (Similar), as opposed to iPhone bursts.
     var isScanned: Bool { self != .bursts }
 }
 
@@ -32,12 +30,13 @@ struct GroupItem: Equatable {
     let preferred: Set<String>
 }
 
-/// Resolve one group at a time (duplicates, similar shots or bursts): ★ = keep, ✕ = delete.
+/// Resolve one group at a time (similar shots or bursts): ★ = keep, ✕ = delete.
 /// Swipe left applies, swipe right keeps all.
 struct GroupResolveView: View {
+    @Environment(HistoryStore.self) private var seenHistory
     @Environment(\.theme) private var theme
-    var kind: GroupKind = .duplicates
-    @Environment(DuplicateScanner.self) private var scanner
+    let kind: GroupKind
+    @Environment(SimilarScanner.self) private var scanner
     @Environment(PhotoLibraryService.self) private var library
     @Environment(ReviewStore.self) private var reviews
     @Environment(GameStore.self) private var game
@@ -70,8 +69,8 @@ struct GroupResolveView: View {
 
     private var allPending: [GroupItem] {
         switch kind {
-        case .duplicates, .similar:
-            scanner.pending(reviewed: reviews.reviewed, similar: kind == .similar)
+        case .similar:
+            scanner.pending(reviewed: reviews.reviewed)
                 .map { GroupItem(id: Self.key($0), assetIDs: $0.assetIDs, preferred: []) }
         case .bursts:
             library.bursts
@@ -86,7 +85,7 @@ struct GroupResolveView: View {
     private static func key(_ record: DuplicateGroupRecord) -> String { String(describing: record.persistentModelID) }
 
     private func record(for item: GroupItem) -> DuplicateGroupRecord? {
-        kind.isScanned ? scanner.groups(similar: kind == .similar).first { Self.key($0) == item.id } : nil
+        kind.isScanned ? scanner.groups.first { Self.key($0) == item.id } : nil
     }
 
     private func resolve(_ item: GroupItem) {
@@ -113,7 +112,7 @@ struct GroupResolveView: View {
             if phase == .resolving && hasPendingDeletes {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { withAnimation { phase = .review } } label: { Image(systemName: "chevron.left") }
-                        .accessibilityIdentifier("duplicates.back")
+                        .accessibilityIdentifier("groups.back")
                 }
             }
         }
@@ -160,7 +159,7 @@ struct GroupResolveView: View {
             }
         }
         .task { loadNext() }
-        .onChange(of: scanner.groups(similar: kind == .similar).count) { if current == nil { loadNext() } }
+        .onChange(of: scanner.groups.count) { if current == nil { loadNext() } }
         .onChange(of: library.bursts.count) { if current == nil { loadNext() } }
     }
 
@@ -178,7 +177,7 @@ struct GroupResolveView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(g.assets, id: \.localIdentifier) { asset in
                     let keep = g.keep.contains(asset.localIdentifier)
-                    DuplicateTile(asset: asset, keep: keep)
+                    GroupTile(asset: asset, keep: keep)
                         .accessibilityElement()
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("dup.tile")
@@ -248,7 +247,8 @@ struct GroupResolveView: View {
             game.swipe(decision, mode: kind.mode, photoYear: GameStore.photoYear(for: asset.creationDate))
         }
         keepAll ? Haptics.keep() : Haptics.delete()
-        if kind == .duplicates { game.resolveDuplicateGroup() }
+        // Counts toward the "Twin Finder" achievement (it was earned on Duplicates before they were removed).
+        if kind == .similar { game.resolveDuplicateGroup() }
         resolve(g.item)
         history.append((g.item, records))
         resolvedThisSession += 1
@@ -306,10 +306,12 @@ struct GroupResolveView: View {
         let picks = item.preferred.intersection(assets.map(\.localIdentifier))
         let keep = picks.isEmpty ? Set([BestPicker.best(candidates)].compactMap { $0 }) : picks
         current = GroupState(item: item, assets: assets, keep: keep)
+        // Every photo of the group is on screen now: History, oldest first so the list reads newest first.
+        for asset in assets { seenHistory.seen(asset.localIdentifier) }
     }
 }
 
-private struct DuplicateTile: View {
+private struct GroupTile: View {
     let asset: PHAsset
     let keep: Bool
     @State private var image: UIImage?
@@ -346,7 +348,7 @@ private struct DuplicateTile: View {
     }
 }
 
-/// Full-size image shown while pressing and holding a duplicate tile.
+/// Full-size image shown while pressing and holding a group tile.
 private struct LargePreview: View {
     let asset: PHAsset
     @State private var image: UIImage?

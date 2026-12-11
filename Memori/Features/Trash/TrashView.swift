@@ -162,6 +162,7 @@ struct TrashView: View {
 /// left keeps the photo in the trash, right restores it.
 struct TrashSwipeView: View {
     @Environment(ReviewStore.self) private var reviews
+    @Environment(HistoryStore.self) private var seenHistory
     @Environment(GameStore.self) private var game
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
@@ -233,6 +234,10 @@ struct TrashSwipeView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        // The card on top counts as seen, for History (restored → Keep, left in Trash → Delete).
+        .onChange(of: queue.first?.id, initial: true) { _, id in
+            if let id { seenHistory.seen(id) }
+        }
         .task {
             guard queue.isEmpty, history.isEmpty else { return }
             let ids = reviews.trash.map(\.assetID)

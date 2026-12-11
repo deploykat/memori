@@ -14,7 +14,7 @@ Fill these into App Store Connect → your app → App Information / version pag
 | Age rating | 4+ (answer "None" to every content question) | — |
 
 ## Promotional text (170, editable any time without review)
-Free up gigabytes in minutes: swipe left to delete, right to keep. Memori remembers what you've cleared and finds duplicates, blurry shots and big videos for you.
+Free up gigabytes in minutes: swipe left to delete, right to keep. Memori remembers what you've cleared and finds similar shots, blurry shots and big videos for you.
 
 ## Description (4000)
 Your camera roll, cleaned one swipe at a time.
@@ -22,7 +22,7 @@ Your camera roll, cleaned one swipe at a time.
 Swipe left to delete, right to keep. Memori remembers every photo you've decided on, so you never see the same one twice — pick up right where you left off, month by month.
 
 FIND WHAT TO DELETE
-• Duplicates and near-duplicates, grouped side by side — keep the best, let go of the rest
+• Similar shots and near-duplicates, grouped side by side — keep the best, let go of the rest
 • Bursts, blurry and low-quality shots, screenshots, documents and receipts
 • Photos saved from other apps, and photos without people
 • Large videos sorted by real file size

@@ -14,11 +14,12 @@ struct MemoriApp: App {
     @State private var library: PhotoLibraryService
     @State private var reviews: ReviewStore
     @State private var game: GameStore
-    @State private var scanner: DuplicateScanner
+    @State private var scanner: SimilarScanner
     @State private var people: PeopleScanner
     @State private var actions: AssetActions
     @State private var toasts: ToastCenter
     @State private var bookmarks: BookmarkStore
+    @State private var history: HistoryStore
     @State private var backup: BackupService
     @State private var scanGate = ScanGate()
     @State private var redo: RedoService
@@ -73,13 +74,16 @@ struct MemoriApp: App {
         _toasts = State(initialValue: toasts)
         _actions = State(initialValue: AssetActions(game: game, toasts: toasts))
         _bookmarks = State(initialValue: BookmarkStore(context: container.mainContext))
-        let scanner = DuplicateScanner(context: container.mainContext)
-        let people = PeopleScanner(context: container.mainContext, duplicates: scanner)
+        let history = HistoryStore(context: container.mainContext)
+        _history = State(initialValue: history)
+        let scanner = SimilarScanner(context: container.mainContext)
+        let people = PeopleScanner(context: container.mainContext, similar: scanner)
         _scanner = State(initialValue: scanner)
         _people = State(initialValue: people)
-        _redo = State(initialValue: RedoService(library: library, reviews: reviews, duplicates: scanner, analysis: people))
+        _redo = State(initialValue: RedoService(library: library, reviews: reviews, similar: scanner, analysis: people))
         BackgroundScan.register(people: people)
         let backup = BackupService(context: container.mainContext)
+        backup.history = history
         #if DEBUG
         if let path = UserDefaults.standard.string(forKey: "debugBackupFolder") {
             try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
@@ -114,6 +118,7 @@ struct MemoriApp: App {
                 .environment(actions)
                 .environment(toasts)
                 .environment(bookmarks)
+                .environment(history)
                 .environment(backup)
                 .environment(EditJobs.shared)
                 .environment(scanGate)
@@ -144,7 +149,7 @@ struct RootView: View {
     @Environment(GameStore.self) private var game
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ReviewStore.self) private var reviews
-    @Environment(DuplicateScanner.self) private var scanner
+    @Environment(SimilarScanner.self) private var scanner
     @Environment(PeopleScanner.self) private var people
     @Environment(BackupService.self) private var backup
     @Environment(ScanGate.self) private var scanGate
@@ -190,7 +195,7 @@ struct RootView: View {
                 _ = await backup.restore(snapshot, reviews: reviews, game: game, bookmarks: bookmarks)
             }
             #endif
-            // One analysis pass (people, quality, duplicates) runs at low priority while the app stays usable.
+            // One analysis pass (people, quality, Similar) runs at low priority while the app stays usable.
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "debugNoScan") { return } // keeps UI tests snappy
             #endif

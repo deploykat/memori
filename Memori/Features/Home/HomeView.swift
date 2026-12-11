@@ -17,7 +17,7 @@ struct HomeView: View {
     @AppStorage(SettingKey.homeCategoriesOpen) private var categoriesOpen = false
 
     private enum HomeTile: Hashable {
-        case recents, onThisDay, duplicates, similar, random, noPeople, lowQuality, documents, savedFromApps, bursts, screenshots,
+        case recents, onThisDay, similar, random, noPeople, lowQuality, documents, savedFromApps, bursts, screenshots,
              videos, lockedVideos, trash
     }
 
@@ -25,9 +25,9 @@ struct HomeView: View {
     private var tiles: [HomeTile] {
         let photos = mediaFilter != .videos
         var t: [HomeTile] = [.recents, .onThisDay]
-        if photos { t.append(.duplicates) }
+        if photos { t.append(.similar) }
         t.append(.random)
-        if photos { t += [.similar, .noPeople, .lowQuality, .documents, .savedFromApps, .bursts, .screenshots] }
+        if photos { t += [.noPeople, .lowQuality, .documents, .savedFromApps, .bursts, .screenshots] }
         if !supporter.hasVideos { t.append(.lockedVideos) } else if mediaFilter != .photos { t.append(.videos) }
         t.append(.trash)
         return t
@@ -39,8 +39,7 @@ struct HomeView: View {
         // Only Recents shows a count: new photos to look at. Big categories would all read "99+".
         case .recents: ModeTile(source: .recents, title: "Recents", symbol: "clock.fill", tint: theme.amber, badge: recentsLeft)
         case .onThisDay: ModeTile(source: .onThisDay, title: "On This Day", symbol: "clock.arrow.circlepath", tint: theme.accent)
-        case .duplicates: DuplicatesTile(kind: .duplicates)
-        case .similar: DuplicatesTile(kind: .similar)
+        case .similar: SimilarTile()
         case .random: ModeTile(source: .random, title: "Random", symbol: "shuffle", tint: theme.keepTint)
         case .noPeople: AnalysisTile(source: .noPeople, symbol: "person.slash", tint: theme.keepTint, id: "mode.noPeople")
         case .lowQuality: AnalysisTile(source: .lowQuality, symbol: "camera.filters", tint: theme.secondary, id: "mode.lowQuality")
@@ -107,6 +106,13 @@ struct HomeView: View {
             .background { ThemeBackground() }
             .navigationTitle("Memori")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: HomeRoute.history) {
+                        Image(systemName: "eye")
+                    }
+                    .accessibilityLabel("History")
+                    .accessibilityIdentifier("home.history")
+                }
                 if theme.showsCat {
                     // The cat sits above the large title, without the iOS 26 glass button behind it.
                     if #available(iOS 26, *) {
@@ -123,10 +129,10 @@ struct HomeView: View {
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
-                case .duplicates: GroupResolveView()
                 case .similar: GroupResolveView(kind: .similar)
                 case .bursts: GroupResolveView(kind: .bursts)
                 case .trash: TrashView()
+                case .history: HistoryView()
                 }
             }
         }
@@ -213,7 +219,7 @@ private struct PlayerHeader: View {
 }
 
 enum HomeRoute: Hashable {
-    case duplicates, similar, bursts, trash
+    case similar, bursts, trash, history
 }
 
 private struct ModeTile: View {
@@ -245,25 +251,21 @@ private struct TrashTile: View {
     }
 }
 
-/// Duplicates or Similar: both come from the background analysis pass.
-private struct DuplicatesTile: View {
-    let kind: GroupKind
+/// Similar: comes from the background analysis pass.
+private struct SimilarTile: View {
     @Environment(\.theme) private var theme
-    @Environment(DuplicateScanner.self) private var scanner
-    @Environment(ReviewStore.self) private var reviews
+    @Environment(SimilarScanner.self) private var scanner
 
     var body: some View {
-        let similar = kind == .similar
-        NavigationLink(value: similar ? HomeRoute.similar : HomeRoute.duplicates) {
+        NavigationLink(value: HomeRoute.similar) {
             TileLabel(
-                title: kind.title, symbol: similar ? "square.on.square.dashed" : "square.on.square",
-                tint: similar ? theme.accent : theme.deleteTint,
+                title: GroupKind.similar.title, symbol: "square.on.square.dashed", tint: theme.accent,
                 scanProgress: scanner.isScanning ? scanner.progress : nil
             )
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(similar ? "mode.similar" : "mode.duplicates")
-        .redoMenu(.group(kind), title: kind.title)
+        .accessibilityIdentifier("mode.similar")
+        .redoMenu(.group(.similar), title: GroupKind.similar.title)
         .accessibilityValue(scanner.isScanning ? "scanning" : "ready")
     }
 }

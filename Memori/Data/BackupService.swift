@@ -9,6 +9,8 @@ import UIKit
 @Observable
 final class BackupService {
     private let context: ModelContext
+    /// History tab, backed up with iCloud Photos ids and merged back on restore.
+    var history: HistoryStore?
     private let defaults = UserDefaults.standard
 
     private(set) var folderName: String?
@@ -126,7 +128,10 @@ final class BackupService {
         defer { UIApplication.shared.endBackgroundTask(task) }
 
         await fillCloudIDs()
-        let snapshot = makeSnapshot()
+        let historyIDs = history?.ids ?? []
+        let historyCloud = await Self.cloudIDs(for: historyIDs)
+        var snapshot = makeSnapshot()
+        snapshot.history = historyIDs.map { .init(localID: $0, cloudID: historyCloud[$0]) }
         do {
             let data = try BackupSnapshot.encode(snapshot)
             try await Self.write(data, into: folder)
@@ -233,9 +238,11 @@ final class BackupService {
         isWorking = true
         defer { isWorking = false }
 
-        let cloudIDs = Array(Set(snapshot.reviews.compactMap(\.cloudID) + snapshot.bookmarks.compactMap(\.cloudID)))
+        let seen = snapshot.history ?? []
+        let cloudIDs = Array(Set(snapshot.reviews.compactMap(\.cloudID) + snapshot.bookmarks.compactMap(\.cloudID) + seen.compactMap(\.cloudID)))
         let cloudToLocal = await Self.localIDs(forCloud: cloudIDs)
-        let existingLocal = await Self.existing(snapshot.reviews.map(\.localID) + snapshot.bookmarks.map(\.localID))
+        let existingLocal = await Self.existing(snapshot.reviews.map(\.localID) + snapshot.bookmarks.map(\.localID) + seen.map(\.localID))
+        history?.merge(restored: BackupSnapshot.remap(seen, cloudToLocal: cloudToLocal, existingLocal: existingLocal))
         let mapped = BackupSnapshot.remap(snapshot.reviews, cloudToLocal: cloudToLocal, existingLocal: existingLocal)
         let mappedMarks = BackupSnapshot.remap(snapshot.bookmarks, cloudToLocal: cloudToLocal, existingLocal: existingLocal)
 

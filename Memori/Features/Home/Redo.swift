@@ -22,13 +22,13 @@ enum RedoTarget: Equatable {
 final class RedoService {
     private let library: PhotoLibraryService
     private let reviews: ReviewStore
-    private let duplicates: DuplicateScanner
+    private let similar: SimilarScanner
     private let analysis: PeopleScanner
 
-    init(library: PhotoLibraryService, reviews: ReviewStore, duplicates: DuplicateScanner, analysis: PeopleScanner) {
+    init(library: PhotoLibraryService, reviews: ReviewStore, similar: SimilarScanner, analysis: PeopleScanner) {
         self.library = library
         self.reviews = reviews
-        self.duplicates = duplicates
+        self.similar = similar
         self.analysis = analysis
     }
 
@@ -38,8 +38,7 @@ final class RedoService {
         switch target {
         case .deck(let source): ids = Set(library.ids(for: source, analyzedIDs: analysis.ids(for: source)))
         case .month(let bucket): ids = Set(bucket.assetIDs)
-        case .group(.duplicates): ids = duplicates.unresolveAll()
-        case .group(.similar): ids = duplicates.unresolveAll(similar: true)
+        case .group(.similar): ids = similar.unresolveAll()
         case .group(.bursts): ids = Set(library.bursts.flatMap(\.assetIDs))
         }
         let count = reviews.resetKeeps(ids)
